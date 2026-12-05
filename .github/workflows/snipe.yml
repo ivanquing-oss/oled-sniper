@@ -2,8 +2,12 @@ name: Best Buy Canada OLED Sniper
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '2-59/5 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: oled-sniper
+  cancel-in-progress: false
 
 jobs:
   check-deals:
