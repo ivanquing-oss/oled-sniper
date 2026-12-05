@@ -4,7 +4,7 @@ import re
 import time
 import requests
 
-MAX_PRICE_CAD = 200.0
+MAX_PRICE_CAD = 2000.0
 COOLDOWN_SECONDS = 24 * 3600       # Re-alert same SKU/price after 24 hours
 ERROR_COOLDOWN_SECONDS = 6 * 3600  # At most 1 error alert every 6 hours
 MAX_PAGES = 10
