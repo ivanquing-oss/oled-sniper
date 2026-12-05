@@ -2,7 +2,7 @@ import json
 import os
 import requests
 
-MAX_PRICE_CAD = 2000.0
+MAX_PRICE_CAD = 2000.0  # Change back to 200.0 after your test notification works!
 NTFY_TOPIC = os.environ["NTFY_TOPIC"].strip()
 SEEN_FILE = "seen_deals.json"
 
@@ -31,7 +31,7 @@ def save_seen(seen):
 def send_alert(name, price, reg_price, url, stock_note):
     clean_title = f"OLED DEAL: ${price:.2f} CAD".encode("ascii", "ignore").decode()
     body = f"{name}\nNow: ${price:.2f} CAD (Reg: ${reg_price:.2f})\nStatus: {stock_note}\n{url}"
-    requests.post(
+    r = requests.post(
         f"https://ntfy.sh/{NTFY_TOPIC}",
         data=body.encode("utf-8"),
         headers={
@@ -42,44 +42,50 @@ def send_alert(name, price, reg_price, url, stock_note):
         },
         timeout=15,
     )
+    print(f"Sent ntfy alert -> HTTP {r.status_code} | {name} (${price:.2f})")
 
 def main():
     seen = load_seen()
     params = {
         "query": "OLED monitor",
         "pageSize": 100,
-        "sortBy": "price",
-        "sortDir": "asc",
         "lang": "en-CA",
     }
 
     resp = requests.get(SEARCH_URL, params=params, headers=HEADERS, timeout=20)
+    print(f"Best Buy API HTTP status: {resp.status_code}")
     resp.raise_for_status()
     products = resp.json().get("products", [])
+    print(f"Total products returned by API: {len(products)}")
 
+    if products:
+        print("Sample product keys:", list(products[0].keys()))
+
+    matches = 0
     for item in products:
-        # 1. Skip third-party Marketplace sellers (keep official Best Buy / Open Box only)
         if item.get("isMarketplace", False):
             continue
 
         name = item.get("name", "")
         name_lower = name.lower()
 
-        # 2. Ensure it is actually an OLED monitor (not a TV, laptop, or accessory)
         if "oled" not in name_lower or "monitor" not in name_lower:
             continue
         if any(bad in name_lower for bad in EXCLUDE_KEYWORDS):
             continue
 
-        # 3. Check CAD price threshold
-        price = float(item.get("salePrice") or 999999)
+        price = float(item.get("salePrice") or item.get("regularPrice") or 999999)
         if price <= 0 or price > MAX_PRICE_CAD:
             continue
 
-        # 4. Check if purchasable online or in-store anywhere in Canada
-        is_purchasable = item.get("isPurchasable", False)
-        has_store_stock = item.get("hasInStoreStock", False)
-        if not (is_purchasable or has_store_stock):
+        avail_flags = [
+            item.get("isPurchasable"),
+            item.get("hasInStoreStock"),
+            item.get("isAvailableOnline"),
+            item.get("isAvailableInStore"),
+        ]
+        if any(v is not None for v in avail_flags) and not any(bool(v) for v in avail_flags):
+            print(f"Skipped (out of stock): {name} - ${price:.2f}")
             continue
 
         sku = str(item.get("sku", ""))
@@ -90,11 +96,13 @@ def main():
         reg_price = float(item.get("regularPrice") or price)
         rel_url = item.get("productUrl", "")
         full_url = f"https://www.bestbuy.ca{rel_url}" if rel_url.startswith("/") else rel_url
-        stock_note = "Available Online/Store" if is_purchasable else "In-Store Pickup Only"
+        stock_note = "In Stock (Online/Store)"
 
         send_alert(name, price, reg_price, full_url, stock_note)
         seen[deal_key] = price
+        matches += 1
 
+    print(f"Total new alerts sent this run: {matches}")
     save_seen(seen)
 
 if __name__ == "__main__":
