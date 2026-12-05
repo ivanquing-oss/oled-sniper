@@ -2,7 +2,7 @@ import json
 import os
 import requests
 
-MAX_PRICE_CAD = 2000.0  # Change back to 200.0 after your test notification works!
+MAX_PRICE_CAD = 200.0  # Change back to 200.0 after your test notification works!
 NTFY_TOPIC = os.environ["NTFY_TOPIC"].strip()
 SEEN_FILE = "seen_deals.json"
 
