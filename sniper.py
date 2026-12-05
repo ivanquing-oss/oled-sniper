@@ -2,7 +2,7 @@ import json
 import os
 import requests
 
-MAX_PRICE_CAD = 200.0
+MAX_PRICE_CAD = 2000.0
 NTFY_TOPIC = os.environ["NTFY_TOPIC"].strip()
 SEEN_FILE = "seen_deals.json"
 
